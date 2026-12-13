@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Power Box · Live</title>
+<meta name="description" content="Live dashboard of the Power Box, the power subsystem of the Auto-Optimizing Monitor Arm.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0c0b;--pan:#131715;--line:#252c28;--ink:#f2f5f3;--dim:#8f9a94;--on:#3ddc84;--stop:#ff4d4d;--warn:#ffb020}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding:16px}
+button{font:inherit;color:inherit;cursor:pointer}
+.num{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0 14px}
+.brand b{font-size:22px;letter-spacing:.02em}.brand span{display:block;color:var(--dim);font-size:13px}
+.pill{display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--line);border-radius:999px;font-size:13px;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--dim)}
+.pill.ok .dot{background:var(--on);box-shadow:0 0 0 0 #3ddc8488;animation:pulse 1.6s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 8px #3ddc8400}}
+#banner{display:none;margin:0 0 12px;padding:12px 14px;border-radius:12px;font-weight:600}
+body.stop #banner{display:block;background:var(--stop);color:#fff}
+body.trip #banner{display:block;background:var(--warn);color:#1a1200}
+</style>
+<div class="wrap">
+<header>
+  <div class="brand"><b>POWER BOX</b><span>Auto-Optimizing Monitor Arm · power subsystem</span></div>
+  <div class="pill" id="live"><i class="dot"></i><span id="liveTxt">connecting…</span></div>
+</header>
+<div id="banner"></div>
+
+<style>
+.grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.tile small{color:var(--dim);font-size:12.5px}.tile div{font-size:30px;font-weight:600;line-height:1.15}
+.tile.st div{font-size:22px;padding-top:6px}
+.on{color:var(--on)}.off{color:var(--dim)}.bad{color:var(--stop)}.amb{color:var(--warn)}
+canvas{width:100%;height:46px;display:block;margin-top:6px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;color:var(--dim);font-size:12.5px}
+.meta span{border:1px solid var(--line);border-radius:999px;padding:4px 10px}
+.ctrl{margin-top:16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.big{min-height:54px;border-radius:14px;border:1px solid var(--line);background:var(--pan);font-weight:600}
+.big.go{background:var(--on);color:#04140b;border-color:var(--on)}
+.big:disabled{opacity:.45}
+#ack{grid-column:1/-1;color:var(--dim);font-size:13px;min-height:18px}
+</style>
+<div class="grid">
+<section>
+  <div class="tiles">
+    <div class="tile"><small>Bus</small><div class="num" id="tV">–</div></div>
+    <div class="tile"><small>Total power</small><div class="num" id="tW">–</div><canvas id="spark"></canvas></div>
+    <div class="tile st"><small>Motor line</small><div id="tM">–</div></div>
+    <div class="tile st"><small>E-STOP</small><div id="tE">–</div></div>
+  </div>
+  <div class="meta"><span id="watch">0 watching</span><span id="demo">Demo readings · PCB not soldered yet · link, controls and logic are live</span></div>
+  <div class="ctrl">
+    <button class="big" id="bMot">Motors</button>
+    <button class="big" id="bStall">Stall test</button>
+    <div id="ack"></div>
+  </div>
+</section>
+
+<style>
+.pcb{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line);aspect-ratio:1}
+.pcb img{width:100%;height:100%;display:block}
+.pin{position:absolute;transform:translate(-50%,-50%);width:38px;height:38px;border-radius:50%;border:2px solid #fff;background:#0a0c0bcc;font-weight:700;font-size:15px;box-shadow:0 0 0 4px #ffffff22;z-index:2}
+.pin.act{background:var(--on);color:#04140b;border-color:var(--on)}
+.hl{position:absolute;border:2px solid var(--on);border-radius:6px;background:#3ddc841f;box-shadow:0 0 18px #3ddc8466;pointer-events:none}
+.legend{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.legend button{border:1px solid var(--line);background:var(--pan);border-radius:999px;padding:9px 13px;font-size:13.5px}
+.legend b{color:var(--on);margin-right:6px}
+</style>
+<section>
+  <div class="pcb" id="pcb"><img src="assets/board.webp" alt="Power Box PCB, top view"></div>
+  <div class="legend" id="legend"></div>
+</section>
+</div>
+
+<style>
+.photos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:22px}
+.photos figure{margin:0}.photos img{width:100%;border-radius:14px;display:block;aspect-ratio:4/3;object-fit:cover}
+.photos figcaption{color:var(--dim);font-size:12.5px;padding-top:6px}
+footer{color:var(--dim);font-size:12.5px;padding:26px 0 10px;border-top:1px solid var(--line);margin-top:24px}
+footer a{color:var(--ink)}
+</style>
+<div class="photos">
+  <figure><img src="assets/box.jpg" alt="3D-printed Power Box enclosure"><figcaption>Printed enclosure</figcaption></figure>
+  <figure><img src="assets/pcb.jpg" alt="Power Box PCB inside the enclosure"><figcaption>PCB in the enclosure</figcaption></figure>
+</div>
+<footer>Auto-Optimizing Monitor Arm · Power subsystem · Mykyta Skyba · GWU ECE 4920W · <a href="https://github.com/sk1ban312/power-box">Source</a></footer>
+</div>
+
+<style>
+#back{position:fixed;inset:0;background:transparent;pointer-events:none;z-index:5}
+#sheet{position:fixed;left:0;right:0;bottom:0;max-height:52vh;visibility:hidden;box-shadow:0 -10px 30px #000a;overflow:auto;background:var(--pan);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:18px 18px 26px;transform:translateY(105%);transition:transform .25s,visibility 0s .25s;z-index:6}
+body.open #back{pointer-events:auto}body.open #sheet{transform:none;visibility:visible;transition:transform .25s}
+@media(min-width:900px){#sheet{right:auto;top:0;width:420px;max-height:none;border-radius:0;border-right:1px solid var(--line);transform:translateX(-105%)}}
+#sheet h2{margin:0 36px 2px 0;font-size:22px}#sheet .sub{color:var(--dim);margin-bottom:14px}
+#x{position:absolute;right:12px;top:12px;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:none;font-size:18px}
+.lv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.lv div{border:1px solid var(--line);border-radius:12px;padding:10px 12px}.lv small{color:var(--dim);display:block;font-size:12px}.lv b{font-size:20px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}.chips span{background:#1c221f;border-radius:8px;padding:6px 9px;font-size:13px}
+.parts{color:var(--dim);font-size:12.5px}
+.leds{display:flex;gap:18px;margin-bottom:14px}.leds i{display:inline-block;width:16px;height:16px;border-radius:50%;background:#2a302c;margin-right:8px;vertical-align:-3px}
+.leds i.g{background:var(--on);box-shadow:0 0 12px var(--on)}.leds i.r{background:var(--stop);box-shadow:0 0 12px var(--stop)}
+</style>
+<div id="back"></div>
+<aside id="sheet" aria-live="polite"><button id="x" aria-label="Close">✕</button><div id="sc"></div></aside>
+
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5/dist/mqtt.min.js"></script>
+<script>
+{
+const BASE = 'eama/pb7q3x', URL = 'wss://broker.hivemq.com:8884/mqtt';
+const $ = id => document.getElementById(id);
+const me = Math.random().toString(36).slice(2, 10);
+let S = null, lastT = 0, online = false, zone = null, pend = {};
+const hist = [], seen = {};
+
+const f = (x, d) => (x == null || isNaN(x)) ? '–' : Number(x).toFixed(d);
+const tot = s => s.j + s.m + s.l;
+const motTxt = s => s.es ? ['Off · E-STOP', 'bad'] : s.tr ? ['Tripped', 'amb'] : s.mo ? ['On', 'on'] : ['Off', 'off'];
+
+const Z = [
+ {n:1, name:'Input & protection', sub:'XT60 in → 20 A fuse → reverse-polarity MOSFET → TVS → 1000 µF', p:[68,38],
+  r:[[68,0,85,19],[61.5,20.5,74,56.5],[57.5,56,74,80]],
+  chips:['Board rated 20 A','195 W worst case','MOSFET loss 0.93 W (diode: 5.3 W)','TVS clamps at 21.2 V','12 V · 21 A adapter'],
+  parts:'XT60PW-M · fuse clips 01220090Z · MCP80P06Y · 1N4742A · 1.5KE15A · EEU-FR1E102L',
+  live:s => [['Bus', f(s.v,2)+' V'], ['Current', f(tot(s),2)+' A'], ['Power', f(s.v*tot(s),1)+' W'], ['Energy', f(s.wh*1000,1)+' mWh']]},
+ {n:2, name:'Jetson line', sub:'5 A fuse → 20 mΩ shunt + INA226 → DC jack', p:[20,74],
+  r:[[2.5,68,38,80],[3,55,15.5,64],[0,30,19,53],[0,9.5,15.5,19.5]],
+  chips:['Fuse 5 A','Range 4.096 A','Step 0.125 mA','16-bit INA226','Own 1000 µF hold-up'],
+  parts:'F1 5 A · WSL2512 20 mΩ · INA226 · 1.5KE15A · EEU-FR1E102L · RAPC712X',
+  live:s => [['Current', f(s.j,2)+' A'], ['Power', f(s.v*s.j,1)+' W']]},
+ {n:3, name:'Motor line', sub:'2 mΩ shunt + INA226 → soft-start MOSFET switch → 6 protected ports', p:[87,60],
+  r:[[82,22,100,100],[74,26,82,71],[64,72,82,82]],
+  chips:['4 servos · servo bus · stepper','PTC per port: 4 A hold / 8 A trip','Firmware trip: 8 A in 40 ms','Soft start 0.37 ms','Range 40.96 A'],
+  parts:'WSLP2512 2 mΩ · INA226 · MCP80P06Y · 2N3904 · RUEF400 ×6 · Mini-SPOX · JST XH/PH',
+  live:s => [['State', motTxt(s)[0]], ['Current', f(s.m,2)+' A'], ['Power', f(s.v*s.m,1)+' W']]},
+ {n:4, name:'E-STOP', sub:'Cuts the motor line in hardware. Jetson and ESP32 stay on.', p:[44.5,90.5],
+  r:[[35,81,54,100],[55,82,61,97],[43,57,58,81]],
+  chips:['No software in the path','Wire break = stop','Motors off in ≈3 ms','Release does not restart motors'],
+  parts:'12 mm latching button · 2N3904 · JST XH',
+  live:s => [['State', s.es ? 'STOP' : 'Run']]},
+ {n:5, name:'Brain', sub:'ESP32 + 12 → 5 V switching regulator', p:[46.5,25],
+  r:[[31.5,2.5,61.5,55.5],[15.5,0,28.5,30.5],[0,21,18.5,30],[21.5,40.5,29.5,48]],
+  chips:['Wi-Fi to this page','UART link to Jetson','Regulator loss 0.19 W (linear: 1.75 W)','Schottky blocks USB back-feed'],
+  parts:'ESP32 DevKit · R-78K5.0-1.0 · 1N5822 · SSW-115 sockets',
+  live:s => [['Uptime', fmtUp(s.up)], ['Wi-Fi', s.rs+' dBm'], ['Free memory', s.hp+' KB'], ['Last reply', $('ack').dataset.ms ? $('ack').dataset.ms+' ms' : '–']]},
+ {n:6, name:'Status LEDs', sub:'Same lights as on the front of the box', p:[23,95],
+  r:[[14,88.5,32,100],[18,55,30,66]],
+  chips:['330 Ω · 3.6 mA each','Blink = trip or E-STOP'], parts:'Dialight 551 series · 330 Ω', leds:true,
+  live:s => []},
+ {n:7, name:'Temperature', sub:'10 kΩ NTC on the board', p:[78.5,86.5],
+  r:[[76,83.5,80.5,89.5],[41.5,58,45,67.5],[66.5,94.5,72.5,98.5]],
+  chips:['B = 3977 K','25 °C → 1.65 V on the ADC'], parts:'NTCLE100E3103JB0 · 10 kΩ',
+  live:s => [['Board', f(s.T,1)+' °C']]}
+];
+const fmtUp = u => u == null ? '–' : u >= 3600 ? Math.floor(u/3600)+' h '+Math.floor(u%3600/60)+' m' : Math.floor(u/60)+' m '+(u%60)+' s';
+
+// pins and legend
+const pcb = $('pcb');
+pcb.insertAdjacentHTML('beforeend', Z.map(z => `<button class="pin" data-n="${z.n}" style="left:${z.p[0]}%;top:${z.p[1]}%" aria-label="${z.name}">${z.n}</button>`).join(''));
+$('legend').innerHTML = Z.map(z => `<button data-n="${z.n}"><b>${z.n}</b>${z.name}</button>`).join('');
+document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => openZone(+b.dataset.n));
+
+function openZone(n) {
+  zone = Z.find(z => z.n === n);
+  pcb.querySelectorAll('.hl').forEach(e => e.remove());
+  pcb.querySelectorAll('.pin').forEach(p => p.classList.toggle('act', +p.dataset.n === n));
+  pcb.insertAdjacentHTML('beforeend', zone.r.map(r => `<div class="hl" style="left:${r[0]}%;top:${r[1]}%;width:${r[2]-r[0]}%;height:${r[3]-r[1]}%"></div>`).join(''));
+  document.body.classList.add('open'); drawSheet();
+  if (innerWidth < 900) pcb.scrollIntoView({block: 'start', behavior: 'smooth'});
+}
+function closeZone() {
+  zone = null; document.body.classList.remove('open');
+  pcb.querySelectorAll('.hl').forEach(e => e.remove());
+  pcb.querySelectorAll('.pin').forEach(p => p.classList.remove('act'));
+}
+$('x').onclick = closeZone; $('back').onclick = closeZone;
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeZone(); });
+
+function drawSheet() {
+  if (!zone) return;
+  const z = zone, s = S, lv = s ? z.live(s) : [];
+  let leds = '';
+  if (z.leds) {
+    const blink = s && (s.es || s.tr) && (Date.now() / 250 | 0) % 2;
+    leds = `<div class="leds"><span><i class="${online ? 'g' : ''}"></i>PWR</span><span><i class="${s && s.j > .05 ? 'g' : ''}"></i>JETSON</span><span><i class="${s ? (s.es || s.tr ? (blink ? 'r' : '') : s.mo ? 'g' : '') : ''}"></i>MOTORS</span></div>`;
+  }
+  $('sc').innerHTML = `<h2>${z.n} · ${z.name}</h2><div class="sub">${z.sub}</div>${leds}` +
+    (lv.length ? `<div class="lv">${lv.map(([k, v]) => `<div><small>${k}</small><b class="num">${v}</b></div>`).join('')}</div>` : '') +
+    `<div class="chips">${z.chips.map(c => `<span>${c}</span>`).join('')}</div><div class="parts">${z.parts}</div>`;
+}
+
+// sparkline
+function spark() {
+  const c = $('spark'), w = c.clientWidth, h = c.clientHeight, d = devicePixelRatio || 1;
+  c.width = w * d; c.height = h * d;
+  const g = c.getContext('2d'); g.scale(d, d);
+  if (hist.length < 2) return;
+  const mx = Math.max(60, ...hist) * 1.1;
+  g.strokeStyle = '#3ddc84'; g.lineWidth = 2; g.beginPath();
+  hist.forEach((v, i) => { const x = i / (hist.length - 1) * w, y = h - v / mx * (h - 4) - 2; i ? g.lineTo(x, y) : g.moveTo(x, y); });
+  g.stroke();
+}
+
+function render() {
+  const s = S; if (!s) return;
+  $('tV').textContent = f(s.v, 2) + ' V';
+  $('tW').textContent = f(s.v * tot(s), 1) + ' W';
+  const [mt, mc] = motTxt(s); $('tM').textContent = mt; $('tM').className = mc;
+  $('tE').textContent = s.es ? 'STOP' : 'Run'; $('tE').className = s.es ? 'bad' : 'on';
+  $('demo').style.display = s.demo ? '' : 'none';
+  document.body.classList.toggle('stop', !!s.es);
+  document.body.classList.toggle('trip', !s.es && !!s.tr);
+  $('banner').textContent = s.es ? 'E-STOP pressed · motor line cut in hardware' : s.tr ? 'Overcurrent trip · motor line switched off' : '';
+  const b = $('bMot'); b.textContent = s.mo ? 'Turn motors off' : 'Turn motors on';
+  b.classList.toggle('go', !s.mo); b.disabled = !online || !!s.es;
+  $('bStall').disabled = !online || !s.mo;
+  drawSheet();
+}
+
+function setLive() {
+  const age = (Date.now() - lastT) / 1000, ok = online && S && age < 3;
+  $('live').classList.toggle('ok', !!ok);
+  $('liveTxt').textContent = ok ? 'ESP32 live · ' + age.toFixed(1) + ' s' : (S ? 'ESP32 offline' : 'waiting for ESP32…');
+  const n = Object.values(seen).filter(t => Date.now() - t < 25000).length;
+  $('watch').textContent = n + ' watching';
+}
+setInterval(setLive, 250);
+
+// MQTT
+let cli = null;
+if (window.mqtt) {
+  cli = mqtt.connect(URL, {clientId: 'web-' + me, reconnectPeriod: 2000, connectTimeout: 8000});
+  cli.on('connect', () => { cli.subscribe([BASE + '/state', BASE + '/online', BASE + '/w']); hello(); });
+  cli.on('message', (t, p) => {
+    const m = p.toString();
+    if (t.endsWith('/online')) { online = m === '1'; if (!online) render(); return; }
+    if (t.endsWith('/w')) { try { seen[JSON.parse(m).w] = Date.now(); } catch (e) {} return; }
+    let s; try { s = JSON.parse(m); } catch (e) { return; }
+    const was = S && S.es;
+    S = s; lastT = Date.now(); online = true;
+    hist.push(s.v * tot(s)); if (hist.length > 120) hist.shift();
+    if (pend[s.ack]) { const ms = Date.now() - pend[s.ack]; delete pend[s.ack]; $('ack').dataset.ms = ms; $('ack').textContent = 'ESP32 confirmed in ' + ms + ' ms'; }
+    if (s.es && !was && navigator.vibrate) navigator.vibrate(180);
+    render(); spark();
+  });
+}
+function hello() { if (cli && cli.connected) cli.publish(BASE + '/w', JSON.stringify({w: me})); }
+setInterval(hello, 10000);
+
+function send(c, v) {
+  if (!cli || !cli.connected) return;
+  const id = Math.random().toString(36).slice(2, 9);
+  pend[id] = Date.now();
+  cli.publish(BASE + '/cmd', JSON.stringify(v == null ? {c, id} : {c, v, id}));
+  $('ack').textContent = 'Sent to ESP32…';
+}
+$('bMot').onclick = () => S && send('mot', S.mo ? 0 : 1);
+$('bStall').onclick = () => send('stall');
+addEventListener('resize', spark);
+}
+</script>
+</body>
+</html>
