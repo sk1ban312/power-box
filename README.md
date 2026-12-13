@@ -3,9 +3,9 @@
 Power distribution and monitoring unit for the **Auto-Optimizing Monitor Arm**, a senior capstone project at The George Washington University (ECE 4920W, 2026–2027).
 Power subsystem and PCB: Mykyta Skyba.
 
-**[Open the live dashboard →](https://sk1ban312.github.io/power-box/)**
+**[Open the 3D model and live dashboard →](https://sk1ban312.github.io/power-box/)**
 
-<img src="docs/assets/box.jpg" alt="3D-printed Power Box enclosure" width="49%"> <img src="docs/assets/pcb.jpg" alt="Power Box PCB inside the enclosure" width="49%">
+<img src="docs/assets/photo_box.jpg" alt="3D-printed Power Box enclosure" width="49%"> <img src="docs/assets/photo_pcb.jpg" alt="Power Box PCB inside the enclosure" width="49%">
 
 ## What it does
 
@@ -50,7 +50,7 @@ flowchart LR
 
 | Folder | Contents |
 |---|---|
-| [docs/](docs/) | Live dashboard, served by GitHub Pages |
+| [docs/](docs/) | 3D model and live dashboard (three.js, MQTT), served by GitHub Pages |
 | [firmware/power_box/](firmware/power_box/) | ESP32 firmware (Arduino, PubSubClient) |
 | [hardware/](hardware/) | Gerbers, enclosure STL, bill of materials, design calculations |
 
