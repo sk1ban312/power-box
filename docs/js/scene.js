@@ -42,6 +42,30 @@ export function createScene(host, { onPick, onReady, onLid }) {
     wireR: M(0xc4201f, 0.55), wireK: M(0x101010, 0.55), red: M(0xc8141a, 0.3), hole: M(0x050505, 0.9)
   };
 
+
+  // ---------- the whole arm (simplified, for context: the box sits on its base) ----------
+  const arm = new THREE.Group(); scene.add(arm);
+  const aM = { body: M(0x9a9ea5, 0.8, 0.05), base: M(0x80858c, 0.85, 0.05), rod: M(0xc3c7cc, 0.35, 0.7), screw: M(0x3b3c3f, 0.6, 0.4), screen: M(0x1d2a38, 0.25, 0.1, { emissive: 0x0d1a28, emissiveIntensity: 0.8 }), bezel: M(0x2c2f35, 0.55), cord: M(0x151515, 0.6) };
+  Object.values(aM).forEach(m => { m.transparent = true; m.opacity = 0; });
+  const ab = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); arm.add(o); return o; };
+  const ac = (r, h, m, x, y, z, seg = 24) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), m); o.position.set(x, y, z); arm.add(o); return o; };
+  const beam = (a, b, w, h, m) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), o = new THREE.Mesh(new THREE.BoxGeometry(w, h, A.distanceTo(B)), m); o.position.copy(A).add(B).multiplyScalar(0.5); o.lookAt(B); arm.add(o); return o; };
+  ab(330, 80, 250, aM.base, 100, -40.3, -60);                 // base block: the Power Box sits on it
+  ac(8, 560, aM.rod, 130, 280, -140); ac(8, 560, aM.rod, 210, 280, -140);   // guide rods
+  ac(9, 600, aM.screw, 250, 300, -60, 16);                    // lead screw, turned by the stepper
+  ab(250, 24, 190, aM.body, 175, 300, -105);                  // moving platform
+  ac(36, 70, aM.body, 215, 347, -150);                        // post
+  ab(64, 96, 64, aM.body, 130, 360, -80);                     // shoulder joint
+  beam([130, 395, -80], [-120, 440, 90], 52, 40, aM.body);    // upper link
+  ac(22, 56, aM.body, -120, 440, 90);                         // elbow joint
+  beam([-120, 440, 90], [-150, 410, 132], 34, 30, aM.body);   // short link
+  ab(100, 100, 8, aM.body, -150, 410, 140);                   // VESA plate
+  ab(480, 285, 16, aM.bezel, -150, 410, 152);                 // monitor
+  ab(462, 262, 2, aM.screen, -150, 412, 160.5);
+  arm.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[30, 20, -53], [30, 12, -110], [36, 3, -165], [42, 2, -188], [48, -40, -212], [55, -79, -250], [70, -79, -420]]
+    .map(q => new THREE.Vector3(...q))), 60, 3.2, 8), aM.cord));                       // the one cable to the wall adapter
+  let armT = 0, armGoal = 0, tagEl = null;
+
   const pickables = [];
   const put = (geo, m, x, y, z, h) => {
     const o = new THREE.Mesh(geo, m); o.position.set(x, y, z);
@@ -183,7 +207,7 @@ export function createScene(host, { onPick, onReady, onLid }) {
 
   // ---------- camera moves ----------
   const views = {
-    home: [[175, 150, 235], [0, 16, 0]], top: [[0, 330, 1], [0, 0, 0]],
+    home: [[175, 150, 235], [0, 16, 0]], top: [[0, 330, 1], [0, 0, 0]], act: [[20, 175, 205], [0, 4, 8]], arm: [[890, 820, 1540], [-60, 230, -10]],
     1: [[70, 150, 120], null], 2: [[-60, 140, 130], null], 3: [[150, 120, 90], null], 4: [[10, 60, 170], null],
     5: [[30, 160, 110], null], 6: [[-20, 40, 140], null], 7: [[90, 120, 140], null], 8: [[190, 60, 40], null]
   };
@@ -195,6 +219,8 @@ export function createScene(host, { onPick, onReady, onLid }) {
     tween = { p0: cam.position.clone(), t0: controls.target.clone(), p1: p, t1: t, u: 0 };
   };
   const setLid = (open) => { lidGoal = open ? 1 : 0; if (onLid) onLid(open); };
+
+  controls.addEventListener('start', () => { controls.autoRotate = false; });
 
   // ---------- picking ----------
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); let down = null;
@@ -224,6 +250,11 @@ export function createScene(host, { onPick, onReady, onLid }) {
       if (tween.u >= 1) tween = null;
     }
     lidT += (lidGoal - lidT) * Math.min(1, dt * 5);
+    armT += (armGoal - armT) * Math.min(1, dt * 4);
+    const op = Math.min(1, armT * 1.25); arm.visible = op > 0.01;
+    for (const k in aM) { aM[k].opacity = op; aM[k].depthWrite = op > 0.97; }
+    floor.position.y = armT > 0.5 ? -79.9 : 0.05; floor.scale.setScalar(armT > 0.5 ? 3.4 : 1);
+    controls.maxDistance = 560 + 1500 * armT;
     if (lid) {
       const cl = (x) => Math.min(1, Math.max(0, x)), a = cl(lidT / 0.4), b = cl((lidT - 0.4) / 0.35), c2 = cl((lidT - 0.75) / 0.25);
       lid.position.set(0, 118 * b, 30 * a - 64 * c2);
@@ -239,10 +270,15 @@ export function createScene(host, { onPick, onReady, onLid }) {
     renderer.render(scene, cam);
     // hotspot overlay positions
     const w = host.clientWidth, h = host.clientHeight;
+    if (tagEl) {
+      const v = new THREE.Vector3(0, 70, 0).project(cam);
+      tagEl.style.transform = `translate(${(v.x * 0.5 + 0.5) * w}px,${(-v.y * 0.5 + 0.5) * h}px) translate(-50%,-100%)`;
+      tagEl.classList.toggle('off', armT < 0.6);
+    }
     for (const id in anchors) {
       const el = hsEls[id]; if (!el) continue;
       const a = anchors[id], v = world(a.p);
-      let vis = a.inside ? lidT > 0.6 && !hidden(a.p) : true;
+      let vis = armT > 0.3 ? false : a.inside ? lidT > 0.6 && !hidden(a.p) : true;
       if (vis && a.n) vis = wn(a.n).dot(cam.position.clone().sub(v)) > 0;
       v.project(cam);
       el.style.transform = `translate(${(v.x * 0.5 + 0.5) * w}px,${(-v.y * 0.5 + 0.5) * h}px) translate(-50%,-50%)`;
@@ -252,7 +288,10 @@ export function createScene(host, { onPick, onReady, onLid }) {
 
   return {
     go, setLid, lidOpen: () => lidGoal === 1,
+    spin: (on) => { controls.autoRotate = on; controls.autoRotateSpeed = 0.7; },
     bindHotspot: (id, el) => { hsEls[id] = el; },
+    arm: (on) => { armGoal = on ? 1 : 0; },
+    bindTag: (el) => { tagEl = el; },
     setState: (s) => {
       const blink = (s.trip || s.estop) && (performance.now() / 250 | 0) % 2;
       leds[0].emissiveIntensity = s.powered ? 2.2 : 0;
