@@ -1,4 +1,4 @@
-import { createScene } from './scene.js';
+import { createScene } from './scene.js?v=5';
 
 const BASE = 'eama/pb7q3x', BROKER = 'wss://broker.hivemq.com:8884/mqtt';
 const $ = (id) => document.getElementById(id);
