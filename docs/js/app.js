@@ -1,4 +1,4 @@
-import { createScene } from './scene.js?v=6';
+import { createScene } from './scene.js?v=7';
 
 const BASE = 'eama/pb7q3x', BROKER = 'wss://broker.hivemq.com:8884/mqtt';
 const $ = (id) => document.getElementById(id);
@@ -64,8 +64,8 @@ function demoTick(dt) {
 function view() {
   if (mode === 'demo') return { ...demo, up: Math.floor(demo.up) };
   const s = link.s; if (!s || !link.online) return null;
-  const real = !s.demo;   // until the board is soldered the ESP32 sends made-up currents: hide them in Live
-  return { ...s, v: real ? s.v : null, j: real ? s.j : null, m: real ? s.m : null, l: real ? s.l : null, T: real ? s.T : null, noSensors: !real };
+  // until the board is soldered the ESP32 makes up the currents itself; show them, labeled as simulated
+  return { ...s, noSensors: !!s.demo };
 }
 
 // ---------- 3D ----------
@@ -158,7 +158,7 @@ function tryHTML() {
   <button class="ghost" id="toDemo" hidden>Switch to Demo</button>
   <div id="log" class="log" hidden></div>
   <p class="note" id="bootHint">The E-STOP on the real board is the <b>BOOT</b> button of the ESP32. Press it and watch this page.</p>
-  <p class="note" id="nosens" hidden>The current sensors go live once the board is soldered. The connection, the motor switch and the E-STOP are already real.</p>
+  <p class="note" id="nosens" hidden>The currents are simulated by the ESP32 until the board is soldered. The connection, the motor switch and the E-STOP are real.</p>
   <div class="foot"><span id="ack"></span><span id="watch"></span></div>`;
 }
 
@@ -243,7 +243,7 @@ function drawLive(s) {
     h += `<div class="leds">${['PWR', 'JETSON', 'MOTORS'].map((t, i) => `<span><i class="c${i}${on[i] ? ' lit' : ''}"></i>${t}</span>`).join('')}</div>`;
   }
   const rows = p.live ? p.live(s || {}) : [];
-  if (rows.length) h += `<h3 class="sh">Right now <small>${mode === 'demo' ? 'simulated' : link.online ? 'from the real ESP32' : 'ESP32 offline'}</small></h3><dl class="rows liv">${rows.map(([a, b]) => `<div><dt>${a}</dt><dd class="mono">${b}</dd></div>`).join('')}</dl>`;
+  if (rows.length) h += `<h3 class="sh">Right now <small>${mode === 'demo' ? 'simulated' : !link.online ? 'ESP32 offline' : s && s.noSensors ? 'from the real ESP32, currents simulated' : 'from the real ESP32'}</small></h3><dl class="rows liv">${rows.map(([a, b]) => `<div><dt>${a}</dt><dd class="mono">${b}</dd></div>`).join('')}</dl>`;
   if (el.innerHTML !== h) el.innerHTML = h;
 }
 
