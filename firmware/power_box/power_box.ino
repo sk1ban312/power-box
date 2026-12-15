@@ -7,8 +7,9 @@
   and takes commands from both. app_link.cpp also serves the Power Monitor App over Bluetooth
   and its own Wi-Fi "PowerMonitor", with the same interface as the first prototype.
 
-  DEMO 1  PCB not soldered yet: currents are simulated. The Wi-Fi link, MQTT, commands,
-          overcurrent trip logic and E-STOP logic are real. The DevKit BOOT button acts as E-STOP.
+  DEMO 1  PCB not soldered yet: no sensors, so every reading is 0. The Wi-Fi link, MQTT, commands,
+          overcurrent trip logic and E-STOP logic are real. The stall test feeds 10.8 A into the
+          trip logic for 300 ms. The DevKit BOOT button acts as E-STOP.
   DEMO 0  Reads both INA226 sensors, the E-STOP input and the NTC on the Power Box PCB.
 */
 #include <WiFi.h>
@@ -89,18 +90,11 @@ void onMqtt(char*, byte* p, unsigned int n) {
 }
 
 // ---------- measurements ----------
-float noise(float amp) { return amp * (random(-1000, 1001) / 1000.0f); }
-
 void sample(float dt) {
 #if DEMO
-  float t = millis() / 1000.0f;
-  float ph = fmodf(t, 7.0f), move = ph < 2.5f ? sinf(ph / 2.5f * PI) : 0;
   bool live = motorsOn && !tripped && !estop;
-  jetA   = 2.55f + 0.25f * sinf(t * 0.7f) + noise(0.05f);
-  motA   = live ? (millis() < stallUntil ? 10.8f : 0.40f + 4.1f * move + noise(0.06f)) : 0;
-  logicA = 0.22f + noise(0.01f);
-  busV   = 12.10f - 0.012f * (jetA + motA + logicA) + noise(0.005f);
-  tempC  = 30.0f + 0.4f * (jetA + motA) + noise(0.1f);
+  busV = 0; jetA = 0; logicA = 0; tempC = 0;            // nothing to measure yet
+  motA = (live && millis() < stallUntil) ? 10.8f : 0;    // stall test
 #else
   busV  = inaRead(INA_JET, 0x02) * 0.00125f;
   jetA  = inaRead(INA_JET, 0x04) * LSB_JET;
@@ -185,7 +179,6 @@ void setup() {
 #if !DEMO
   inaInit(INA_JET, LSB_JET, R_JET); inaInit(INA_MOT, LSB_MOT, R_MOT);
 #endif
-  randomSeed(esp_random());
   WiFi.mode(WIFI_AP_STA); WiFi.setAutoReconnect(true);   // Bluetooth needs the default Wi-Fi modem sleep
   appLinkSetup(DEMO);
   WiFi.begin(WIFI_SSID, WIFI_PASS);

@@ -56,5 +56,5 @@ flowchart LR
 
 ## Status
 
-- **Dec 2026:** PCB fabricated, enclosure printed, parts ordered. The firmware runs on the ESP32 with demo readings until the board is assembled.
+- **Dec 2026:** PCB fabricated, enclosure printed, parts ordered. The firmware runs on the ESP32; until the board is assembled it has no sensors, so it reports 0 V and 0 A.
 - **Spring 2027:** board assembly, bench tests against the specification, integration with the Jetson and one app for the whole arm.

@@ -1,4 +1,4 @@
-import { createScene } from './scene.js?v=7';
+import { createScene } from './scene.js?v=8';
 
 const BASE = 'eama/pb7q3x', BROKER = 'wss://broker.hivemq.com:8884/mqtt';
 const $ = (id) => document.getElementById(id);
@@ -64,8 +64,9 @@ function demoTick(dt) {
 function view() {
   if (mode === 'demo') return { ...demo, up: Math.floor(demo.up) };
   const s = link.s; if (!s || !link.online) return null;
-  // until the board is soldered the ESP32 makes up the currents itself; show them, labeled as simulated
-  return { ...s, noSensors: !!s.demo };
+  // no sensors until the board is soldered: Live shows what is really measured, which is nothing yet
+  if (s.demo) return { ...s, v: 0, j: 0, m: 0, l: 0, wh: 0, T: null, noSensors: true };
+  return s;
 }
 
 // ---------- 3D ----------
@@ -150,6 +151,7 @@ function tryHTML() {
     <div class="fig"><small>Jetson</small><b class="mono" id="fJ">—</b></div>
     <div class="fig"><small>Motors</small><b class="mono" id="fM">—</b></div>
   </div>
+  <p class="note" id="nosens" hidden>The board is not soldered yet, so there are no sensors and the readings are 0. The connection, the motor switch and the E-STOP are real.</p>
   <div class="acts">
     <div class="act"><button id="bMot">Motors off</button><p id="tMot">Switches the motor line, like the ESP32 does when the arm is idle.</p></div>
     <div class="act"><button id="bStall">Stall test</button><p>Pretends a motor got stuck. Watch the box protect itself.</p></div>
@@ -158,7 +160,6 @@ function tryHTML() {
   <button class="ghost" id="toDemo" hidden>Switch to Demo</button>
   <div id="log" class="log" hidden></div>
   <p class="note" id="bootHint">The E-STOP on the real board is the <b>BOOT</b> button of the ESP32. Press it and watch this page.</p>
-  <p class="note" id="nosens" hidden>The currents are simulated by the ESP32 until the board is soldered. The connection, the motor switch and the E-STOP are real.</p>
   <div class="foot"><span id="ack"></span><span id="watch"></span></div>`;
 }
 
@@ -243,7 +244,7 @@ function drawLive(s) {
     h += `<div class="leds">${['PWR', 'JETSON', 'MOTORS'].map((t, i) => `<span><i class="c${i}${on[i] ? ' lit' : ''}"></i>${t}</span>`).join('')}</div>`;
   }
   const rows = p.live ? p.live(s || {}) : [];
-  if (rows.length) h += `<h3 class="sh">Right now <small>${mode === 'demo' ? 'simulated' : !link.online ? 'ESP32 offline' : s && s.noSensors ? 'from the real ESP32, currents simulated' : 'from the real ESP32'}</small></h3><dl class="rows liv">${rows.map(([a, b]) => `<div><dt>${a}</dt><dd class="mono">${b}</dd></div>`).join('')}</dl>`;
+  if (rows.length) h += `<h3 class="sh">Right now <small>${mode === 'demo' ? 'simulated' : !link.online ? 'ESP32 offline' : s && s.noSensors ? 'from the real ESP32, no sensors yet' : 'from the real ESP32'}</small></h3><dl class="rows liv">${rows.map(([a, b]) => `<div><dt>${a}</dt><dd class="mono">${b}</dd></div>`).join('')}</dl>`;
   if (el.innerHTML !== h) el.innerHTML = h;
 }
 
