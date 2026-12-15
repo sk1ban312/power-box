@@ -51,7 +51,7 @@ flowchart LR
 | Folder | Contents |
 |---|---|
 | [docs/](docs/) | 3D model and live dashboard (three.js, MQTT), served by GitHub Pages |
-| [firmware/power_box/](firmware/power_box/) | ESP32 firmware (Arduino, PubSubClient) |
+| [firmware/power_box/](firmware/power_box/) | ESP32 firmware (Arduino, PubSubClient). `app_link.cpp` also serves the Power Monitor App over Bluetooth and Wi-Fi "PowerMonitor" (Partition Scheme: Huge APP) |
 | [hardware/](hardware/) | Gerbers, enclosure STL, bill of materials, design calculations |
 
 ## Status

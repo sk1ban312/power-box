@@ -1,9 +1,11 @@
 /*
   Power Box firmware - Auto-Optimizing Monitor Arm, power subsystem
-  Board: ESP32 Dev Module.  Library: PubSubClient (Nick O'Leary).
+  Board: ESP32 Dev Module, Partition Scheme "Huge APP (3MB No OTA/1MB SPIFFS)".
+  Library: PubSubClient (Nick O'Leary).
 
   Streams telemetry twice a second to MQTT (live dashboard) and to the Jetson over UART2 (J11),
-  and takes commands from both.
+  and takes commands from both. app_link.cpp also serves the Power Monitor App over Bluetooth
+  and its own Wi-Fi "PowerMonitor", with the same interface as the first prototype.
 
   DEMO 1  PCB not soldered yet: currents are simulated. The Wi-Fi link, MQTT, commands,
           overcurrent trip logic and E-STOP logic are real. The DevKit BOOT button acts as E-STOP.
@@ -12,6 +14,7 @@
 #include <WiFi.h>
 #include <Wire.h>
 #include <PubSubClient.h>
+#include "app_link.h"
 
 #define DEMO 1
 
@@ -183,7 +186,8 @@ void setup() {
   inaInit(INA_JET, LSB_JET, R_JET); inaInit(INA_MOT, LSB_MOT, R_MOT);
 #endif
   randomSeed(esp_random());
-  WiFi.mode(WIFI_STA); WiFi.setSleep(false); WiFi.setAutoReconnect(true);
+  WiFi.mode(WIFI_AP_STA); WiFi.setAutoReconnect(true);   // Bluetooth needs the default Wi-Fi modem sleep
+  appLinkSetup(DEMO);
   WiFi.begin(WIFI_SSID, WIFI_PASS);
   mqtt.setServer(MQTT_HOST, MQTT_PORT);
   mqtt.setCallback(onMqtt);
@@ -201,6 +205,7 @@ void loop() {
   mqttTick();
   uartTick();
   if (now - tP >= 500) { publish(); tP = now; }
+  appLinkTick();
   if (now - tL >= 5000) {
     tL = now;
     Serial.printf("WiFi %s %d dBm | MQTT %s | motors %d | trip %d | estop %d | %.2f V\n",
