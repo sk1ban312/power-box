@@ -1,9 +1,10 @@
-import { createScene } from './scene.js?v=5';
+import { createScene } from './scene.js?v=6';
 
 const BASE = 'eama/pb7q3x', BROKER = 'wss://broker.hivemq.com:8884/mqtt';
 const $ = (id) => document.getElementById(id);
 const fmt = (x, d, u) => (x == null || isNaN(x)) ? '—' : `${Number(x).toFixed(d)} ${u}`;
 const tot = (s) => (s.j ?? 0) + (s.m ?? 0) + (s.l ?? 0);
+const W = (v, i) => (v == null || i == null) ? null : v * i;
 const motTxt = (s) => s.es ? 'Off (E-STOP)' : s.tr ? 'Off (overload)' : s.mo ? 'On' : 'Off';
 const upTxt = (u) => u == null ? '—' : u >= 3600 ? `${Math.floor(u / 3600)} h ${Math.floor(u % 3600 / 60)} min` : `${Math.floor(u / 60)} min ${u % 60} s`;
 
@@ -11,11 +12,11 @@ const PARTS = [
   { n: 1, t: 'Power in', d: '12 V from the wall adapter comes in here. This one cable powers the whole arm.',
     w: 'A 20 A fuse and two protection parts keep the board safe from a short circuit, a plug connected the wrong way round, or a voltage spike.',
     k: [['Main fuse', '20 A'], ['Wrong-way plug', 'blocked by a MOSFET'], ['Voltage spikes', 'clamped at 21 V'], ['Max load', '195 W (adapter: 252 W)']],
-    live: (s) => [['Input voltage', fmt(s.v, 2, 'V')], ['Total power', fmt(s.v * tot(s), 1, 'W')]] },
+    live: (s) => [['Input voltage', fmt(s.v, 2, 'V')], ['Total power', fmt(W(s.v, tot(s)), 1, 'W')]] },
   { n: 2, t: 'Jetson line', d: 'Power for the Jetson, the computer that runs the camera and the AI.',
     w: 'It has its own fuse and current sensor, so a stuck motor can’t reset the computer.',
     k: [['Fuse', '5 A'], ['Current sensor', 'INA226'], ['Backup capacitor', '1000 µF']],
-    live: (s) => [['Jetson current', fmt(s.j, 2, 'A')], ['Jetson power', fmt(s.v * s.j, 1, 'W')]] },
+    live: (s) => [['Jetson current', fmt(s.j, 2, 'A')], ['Jetson power', fmt(W(s.v, s.j), 1, 'W')]] },
   { n: 3, t: 'Motor line', d: 'Power for the 4 servos and the stepper motor that move the arm.',
     w: 'The ESP32 can switch this line off instantly, and every motor port has its own resettable fuse.',
     k: [['Motor ports', '6, each with a resettable fuse'], ['Overload cut-off', 'above 8 A, within 40 ms'], ['Soft start', 'no current spike at switch-on']],
@@ -251,7 +252,7 @@ function drawTry(s, lv) {
                : 'Demo mode: the numbers are simulated, so you can press anything.';
   setTxt('tryMode', t);
   $('toDemo').hidden = !(lv && !link.online);
-  setTxt('fV', s ? fmt(s.v, 2, 'V') : '—'); setTxt('fW', s ? fmt(s.v * tot(s), 1, 'W') : '—');
+  setTxt('fV', s ? fmt(s.v, 2, 'V') : '—'); setTxt('fW', s ? fmt(W(s.v, tot(s)), 1, 'W') : '—');
   setTxt('fJ', s ? fmt(s.j, 2, 'A') : '—'); setTxt('fM', s ? fmt(s.m, 2, 'A') : '—');
   $('nosens').hidden = !(lv && s && s.noSensors);
   const can = !!s;
